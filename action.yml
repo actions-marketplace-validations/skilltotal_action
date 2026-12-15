@@ -1,0 +1,57 @@
+name: SkillTotal
+# The GitHub Marketplace shows this line and refuses one over 125 characters; the README has the rest.
+description: Checks the agent add-ons (skills, MCP servers, plugins, hooks, rules) a pull request changes against your SkillTotal policy.
+author: AIR Security
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  api-url:
+    description: The SkillTotal API. The Action calls no other host (besides the runner's own OIDC token endpoint).
+    required: false
+    default: https://api.skilltotal.com
+  api-key:
+    description: >-
+      An organization service key with the ci:run scope, for when GitHub's OIDC token isn't available.
+      Leave it empty on GitHub: the OIDC token needs no secret.
+    required: false
+    default: ""
+  fail-on-neutral:
+    description: >-
+      Fail the job when SkillTotal can't gate the change (checks paused, the plan's limit, the API down).
+      By default a neutral result passes the job; the SkillTotal App check still shows it.
+    required: false
+    default: "false"
+  sarif-file:
+    description: Where the SARIF file is written, relative to the workspace.
+    required: false
+    default: skilltotal.sarif
+
+outputs:
+  conclusion:
+    description: success, failure or neutral (skipped on a fork's pull request).
+    value: ${{ steps.check.outputs.conclusion }}
+  run-id:
+    description: The run on SkillTotal, the one the SkillTotal App check reads.
+    value: ${{ steps.check.outputs.run-id }}
+  details-url:
+    description: The run's page on SkillTotal.
+    value: ${{ steps.check.outputs.details-url }}
+  sarif-file:
+    description: The SARIF file's path, for github/codeql-action/upload-sarif. Empty when the add-ons weren't checked (no SARIF is written).
+    value: ${{ steps.check.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      name: Check agent add-ons
+      shell: bash
+      # Inputs reach the script as environment variables only, never pasted into it.
+      env:
+        SKILLTOTAL_API_URL: ${{ inputs.api-url }}
+        SKILLTOTAL_API_KEY: ${{ inputs.api-key }}
+        SKILLTOTAL_FAIL_ON_NEUTRAL: ${{ inputs.fail-on-neutral }}
+        SKILLTOTAL_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: node "$GITHUB_ACTION_PATH/dist/index.mjs"
